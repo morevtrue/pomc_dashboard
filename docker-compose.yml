@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pomc}
+      POSTGRES_USER: ${POSTGRES_USER:-pomc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pomc}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-secret-key}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://pomc:pomc@db:5432/pomc}
+      # AI (Phase 02): GitHub Models
+      GITHUB_MODELS_TOKEN: ${GITHUB_MODELS_TOKEN:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-5}
+    volumes:
+      - ./backend:/app/backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      # Прокси внутри Next API route
+      BACKEND_URL: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_next_cache:/app/.next
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
+  frontend_node_modules:
+  frontend_next_cache:
+
