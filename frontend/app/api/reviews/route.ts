@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
+  
   const text = await res.text();
   return new NextResponse(text, {
     status: res.status,

@@ -50,6 +50,8 @@ ALLOWED_HOSTS = [
     "127.0.0.1",
     "0.0.0.0",
     "backend",
+    "pomc-api.morevslava.duckdns.org",
+    "pomc.morevslava.duckdns.org",
 ]
 
 INSTALLED_APPS = [
@@ -65,6 +67,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -115,6 +118,14 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Whitenoise для раздачи статики в production
+STORAGES = {
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -127,4 +138,14 @@ REST_FRAMEWORK = {
         "review_post": "10/min",
     },
 }
+
+# CSRF и CORS для production
+CSRF_TRUSTED_ORIGINS = [
+    "https://pomc.morevslava.duckdns.org",
+    "https://pomc-api.morevslava.duckdns.org",
+]
+
+# Для работы за Traefik
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
 

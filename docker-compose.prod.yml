@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:16
+    container_name: pomc_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pomc}
+      POSTGRES_USER: ${POSTGRES_USER:-pomc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pomc}
+    volumes:
+      - pomc_db_data:/var/lib/postgresql/data
+    networks:
+      - pomc_internal
+    restart: unless-stopped
+
+  backend:
+    image: pomc-backend:latest
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.prod
+    container_name: pomc_backend
+    environment:
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
+      - DJANGO_DEBUG=${DJANGO_DEBUG:-0}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-pomc}:${POSTGRES_PASSWORD:-pomc}@db:5432/${POSTGRES_DB:-pomc}
+      - GITHUB_MODELS_TOKEN=${GITHUB_MODELS_TOKEN:-}
+      - AI_TIMEOUT_SECONDS=${AI_TIMEOUT_SECONDS:-5}
+    networks:
+      - traefik_public
+      - pomc_internal
+    depends_on:
+      - db
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      - "traefik.http.routers.pomc-backend.rule=Host(`pomc-api.morevslava.duckdns.org`)"
+      - "traefik.http.routers.pomc-backend.entrypoints=websecure"
+      - "traefik.http.routers.pomc-backend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.pomc-backend.service=pomc-backend-service"
+      - "traefik.http.services.pomc-backend-service.loadbalancer.server.port=8000"
+    restart: unless-stopped
+
+  frontend:
+    image: pomc-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    container_name: pomc_frontend
+    environment:
+      - NODE_ENV=production
+      - BACKEND_URL=http://backend:8000
+      - NEXT_TELEMETRY_DISABLED=1
+    networks:
+      - traefik_public
+      - pomc_internal
+    depends_on:
+      - backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      - "traefik.http.routers.pomc-frontend.rule=Host(`pomc.morevslava.duckdns.org`)"
+      - "traefik.http.routers.pomc-frontend.entrypoints=websecure"
+      - "traefik.http.routers.pomc-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.pomc-frontend.service=pomc-frontend-service"
+      - "traefik.http.services.pomc-frontend-service.loadbalancer.server.port=3000"
+    restart: unless-stopped
+
+networks:
+  traefik_public:
+    external: true
+  pomc_internal:
+    driver: bridge
+
+volumes:
+  pomc_db_data:
